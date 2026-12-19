@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>classprobe — JVM Bytecode &amp; API Compatibility Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-mark">CP</span>
+        <div>
+          <h1>classprobe</h1>
+          <p class="subtitle">JVM Bytecode &amp; Binary API Compatibility Studio</p>
+        </div>
+      </div>
+      <div class="artifact-pill">
+        <span class="pill-tag" id="baseline-label">payment-sdk-1.4.2.jar</span>
+        <span class="pill-arrow">→</span>
+        <span class="pill-tag accent" id="target-label">payment-sdk-2.0.0-rc1.jar</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost" id="export-json-btn">Export JSON</button>
+      </div>
+    </header>
+
+    <nav class="tabbar">
+      <button class="tab active" data-tab="overview">Overview &amp; SemVer</button>
+      <button class="tab" data-tab="diff">API Diff Explorer</button>
+      <button class="tab" data-tab="bytecode">Bytecode Disassembler</button>
+      <button class="tab" data-tab="upload">Inspect .class File</button>
+    </nav>
+
+    <main class="content">
+      <!-- OVERVIEW TAB -->
+      <section class="panel active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Compatibility Score</div>
+            <div class="kpi-value" id="kpi-score">--</div>
+            <div class="kpi-bar"><div class="kpi-bar-fill" id="kpi-score-bar"></div></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Recommended Bump</div>
+            <div class="kpi-value bump-badge" id="kpi-bump">--</div>
+            <div class="kpi-meta">JVMS §5 / JLS §13 binary rules</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Breaking Changes</div>
+            <div class="kpi-value danger" id="kpi-breaking">--</div>
+            <div class="kpi-meta" id="kpi-warnings">-- warnings</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">API Additions</div>
+            <div class="kpi-value success" id="kpi-additions">--</div>
+            <div class="kpi-meta" id="kpi-info">-- bytecode notes</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Bytecode Δ</div>
+            <div class="kpi-value mono" id="kpi-delta">--</div>
+            <div class="kpi-meta" id="kpi-bc-sizes">-- B → -- B</div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Class Impact Breakdown</h2>
+              <span class="muted">Per-class compatibility &amp; bytecode delta</span>
+            </div>
+            <div id="class-summary-list" class="summary-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Severity Distribution</h2>
+              <span class="muted">Change volume by risk level</span>
+            </div>
+            <div id="severity-chart" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Change Log</h2>
+            <div class="filter-group">
+              <button class="chip active" data-sev="ALL">All</button>
+              <button class="chip" data-sev="BREAKING">Breaking</button>
+              <button class="chip" data-sev="WARNING">Warning</button>
+              <button class="chip" data-sev="ADDITION">Addition</button>
+              <button class="chip" data-sev="INFO">Info</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Severity</th>
+                  <th>Class</th>
+                  <th>Member</th>
+                  <th>Rule</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="changes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- DIFF TAB -->
+      <section class="panel" id="tab-diff">
+        <div class="card">
+          <div class="card-header">
+            <h2>API Diff Explorer</h2>
+            <input type="search" id="diff-search" class="search-input" placeholder="Filter by class, method, or rule..." />
+          </div>
+          <div id="diff-cards" class="diff-cards"></div>
+        </div>
+      </section>
+
+      <!-- BYTECODE TAB -->
+      <section class="panel" id="tab-bytecode">
+        <div class="bc-layout">
+          <aside class="card bc-sidebar">
+            <h3>Parsed Classes</h3>
+            <div id="bc-class-list" class="bc-list"></div>
+            <h3 style="margin-top:16px">Methods</h3>
+            <div id="bc-method-list" class="bc-list"></div>
+          </aside>
+          <div class="card bc-main">
+            <div class="card-header">
+              <div>
+                <h2 id="bc-title">Select a class &amp; method</h2>
+                <p class="muted mono" id="bc-meta"></p>
+              </div>
+              <div class="bc-badges" id="bc-badges"></div>
+            </div>
+            <div class="disasm-wrap">
+              <table class="disasm-table">
+                <thead>
+                  <tr>
+                    <th>PC</th>
+                    <th>Opcode</th>
+                    <th>Mnemonic</th>
+                    <th>Operand</th>
+                    <th>Resolved Symbol / Comment</th>
+                  </tr>
+                </thead>
+                <tbody id="bc-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- UPLOAD TAB -->
+      <section class="panel" id="tab-upload">
+        <div class="card upload-card">
+          <h2>Inspect a Real JVM <code>.class</code> Binary</h2>
+          <p class="muted">Upload any compiled <code>.class</code> file to parse its constant pool, headers, fields, methods, and disassembled bytecode directly in Kotlin.</p>
+          <label class="dropzone" for="class-file-input">
+            <input type="file" id="class-file-input" accept=".class" hidden />
+            <span class="dropzone-icon">⇪</span>
+            <strong>Click to choose a .class file</strong>
+            <span class="muted">Runs locally via POST /api/inspect</span>
+          </label>
+          <div id="upload-result" class="upload-result"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
